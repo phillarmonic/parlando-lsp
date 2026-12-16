@@ -1,0 +1,338 @@
+{
+  "metaData": { "version": "9.9.0" },
+  "requests": [
+    {
+      "method": "sample/hover",
+      "typeName": "SampleHoverRequest",
+      "messageDirection": "clientToServer",
+      "documentation": "Sample hover request.",
+      "params": { "kind": "reference", "name": "Widget" },
+      "result": {
+        "kind": "or",
+        "items": [
+          { "kind": "reference", "name": "Container" },
+          { "kind": "base", "name": "null" }
+        ]
+      },
+      "partialResult": {
+        "kind": "array",
+        "element": { "kind": "reference", "name": "Widget" }
+      },
+      "errorData": { "kind": "reference", "name": "Gadget" },
+      "registrationOptions": { "kind": "reference", "name": "Widget" },
+      "registrationMethod": "sample/registerCapability",
+      "clientCapability": "sample.hover",
+      "serverCapability": "sampleHoverProvider"
+    },
+    {
+      "method": "shutdown",
+      "typeName": "ShutdownRequest",
+      "messageDirection": "clientToServer",
+      "result": { "kind": "base", "name": "null" }
+    }
+  ],
+  "notifications": [
+    {
+      "method": "sample/didOpen",
+      "typeName": "SampleDidOpenNotification",
+      "messageDirection": "clientToServer",
+      "params": { "kind": "reference", "name": "Widget" },
+      "registrationMethod": "sample/didOpen",
+      "clientCapability": "sample.didOpen",
+      "serverCapability": "sampleDidOpenProvider"
+    },
+    {
+      "method": "exit",
+      "typeName": "ExitNotification",
+      "messageDirection": "clientToServer"
+    }
+  ],
+  "structures": [
+    {
+      "name": "Position",
+      "properties": [
+        { "name": "line", "type": { "kind": "base", "name": "uinteger" } },
+        { "name": "character", "type": { "kind": "base", "name": "uinteger" } }
+      ]
+    },
+    {
+      "name": "SignatureInformation",
+      "properties": [
+        { "name": "label", "type": { "kind": "base", "name": "string" } },
+        { "name": "activeParameter", "optional": true, "type": { "kind": "base", "name": "uinteger" } }
+      ]
+    },
+    {
+      "name": "InitializeParams",
+      "properties": [
+        { "name": "name", "type": { "kind": "base", "name": "string" } },
+        {
+          "name": "rootPath",
+          "optional": true,
+          "type": {
+            "kind": "or",
+            "items": [
+              { "kind": "base", "name": "string" },
+              { "kind": "base", "name": "null" }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mixin",
+      "properties": [
+        { "name": "flag", "optional": true, "type": { "kind": "base", "name": "boolean" } }
+      ]
+    },
+    {
+      "name": "Base",
+      "properties": [
+        { "name": "documentUri", "type": { "kind": "base", "name": "DocumentUri" } },
+        { "name": "range", "type": { "kind": "base", "name": "string" } }
+      ]
+    },
+    {
+      "name": "Widget",
+      "properties": [
+        {
+          "name": "kind",
+          "type": { "kind": "stringLiteral", "value": "widget" }
+        },
+        { "name": "label", "type": { "kind": "base", "name": "string" } }
+      ]
+    },
+    {
+      "name": "Gadget",
+      "properties": [
+        {
+          "name": "kind",
+          "type": { "kind": "stringLiteral", "value": "gadget" }
+        },
+        { "name": "count", "type": { "kind": "base", "name": "integer" } }
+      ]
+    },
+    {
+      "name": "Left",
+      "properties": [
+        { "name": "name", "type": { "kind": "base", "name": "string" } },
+        { "name": "left", "optional": true, "type": { "kind": "base", "name": "string" } }
+      ]
+    },
+    {
+      "name": "Right",
+      "properties": [
+        { "name": "name", "type": { "kind": "base", "name": "string" } },
+        { "name": "right", "optional": true, "type": { "kind": "base", "name": "string" } }
+      ]
+    },
+    {
+      "name": "RecLeaf",
+      "properties": [
+        { "name": "value", "type": { "kind": "base", "name": "string" } }
+      ]
+    },
+    {
+      "name": "RecBranch",
+      "properties": [
+        { "name": "label", "type": { "kind": "base", "name": "string" } },
+        {
+          "name": "children",
+          "optional": true,
+          "type": {
+            "kind": "array",
+            "element": { "kind": "reference", "name": "RecTree" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Container",
+      "extends": [{ "kind": "reference", "name": "Base" }],
+      "mixins": [{ "kind": "reference", "name": "Mixin" }],
+      "properties": [
+        { "name": "item", "type": { "kind": "or", "items": [
+          { "kind": "reference", "name": "Widget" },
+          { "kind": "reference", "name": "Gadget" }
+        ] } },
+        {
+          "name": "meta",
+          "optional": true,
+          "type": {
+            "kind": "literal",
+            "value": {
+              "properties": [
+                { "name": "enabled", "type": { "kind": "base", "name": "boolean" } }
+              ]
+            }
+          }
+        },
+        {
+          "name": "nullableItem",
+          "optional": true,
+          "type": {
+            "kind": "or",
+            "items": [
+              { "kind": "reference", "name": "Widget" },
+              { "kind": "reference", "name": "Gadget" },
+              { "kind": "base", "name": "null" }
+            ]
+          }
+        },
+        {
+          "name": "labels",
+          "optional": true,
+          "type": {
+            "kind": "array",
+            "element": { "kind": "base", "name": "string" }
+          }
+        },
+        {
+          "name": "attributes",
+          "optional": true,
+          "type": {
+            "kind": "map",
+            "key": { "kind": "base", "name": "string" },
+            "value": { "kind": "base", "name": "string" }
+          }
+        },
+        {
+          "name": "coords",
+          "type": {
+            "kind": "tuple",
+            "items": [
+              { "kind": "base", "name": "uinteger" },
+              { "kind": "base", "name": "uinteger" }
+            ]
+          }
+        },
+        { "name": "data", "optional": true, "type": { "kind": "reference", "name": "LSPAny" } }
+      ]
+    }
+  ],
+  "enumerations": [
+    {
+      "name": "Color",
+      "type": { "kind": "base", "name": "string" },
+      "supportsCustomValues": true,
+      "values": [
+        { "name": "red", "value": "red" },
+        { "name": "blue", "value": "blue" }
+      ]
+    },
+    {
+      "name": "Level",
+      "type": { "kind": "base", "name": "uinteger" },
+      "values": [
+        { "name": "low", "value": 1 },
+        { "name": "high", "value": 2 }
+      ]
+    },
+    {
+      "name": "Status",
+      "type": { "kind": "base", "name": "integer" },
+      "values": [
+        { "name": "negative", "value": -1 },
+        { "name": "zero", "value": 0 }
+      ]
+    }
+  ],
+  "typeAliases": [
+    {
+      "name": "LSPAny",
+      "type": {
+        "kind": "or",
+        "items": [
+          { "kind": "reference", "name": "LSPObject" },
+          { "kind": "reference", "name": "LSPArray" },
+          { "kind": "base", "name": "string" },
+          { "kind": "base", "name": "null" }
+        ]
+      }
+    },
+    {
+      "name": "LSPObject",
+      "type": {
+        "kind": "map",
+        "key": { "kind": "base", "name": "string" },
+        "value": { "kind": "reference", "name": "LSPAny" }
+      }
+    },
+    {
+      "name": "LSPArray",
+      "type": {
+        "kind": "array",
+        "element": { "kind": "reference", "name": "LSPAny" }
+      }
+    },
+    {
+      "name": "ProgressToken",
+      "type": {
+        "kind": "or",
+        "items": [
+          { "kind": "base", "name": "integer" },
+          { "kind": "base", "name": "string" }
+        ]
+      }
+    },
+    {
+      "name": "Thing",
+      "type": {
+        "kind": "or",
+        "items": [
+          { "kind": "reference", "name": "Widget" },
+          { "kind": "reference", "name": "Gadget" }
+        ]
+      }
+    },
+    {
+      "name": "Choice",
+      "type": {
+        "kind": "or",
+        "items": [
+          { "kind": "stringLiteral", "value": "literal" },
+          {
+            "kind": "or",
+            "items": [
+              { "kind": "base", "name": "integer" },
+              { "kind": "base", "name": "boolean" }
+            ]
+          },
+          { "kind": "reference", "name": "Widget" },
+          {
+            "kind": "literal",
+            "value": {
+              "properties": [
+                { "name": "tag", "type": { "kind": "base", "name": "string" } }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Overlap",
+      "type": {
+        "kind": "or",
+        "items": [
+          { "kind": "reference", "name": "Left" },
+          { "kind": "reference", "name": "Right" }
+        ]
+      }
+    },
+    {
+      "name": "RecTree",
+      "type": {
+        "kind": "or",
+        "items": [
+          { "kind": "reference", "name": "RecLeaf" },
+          { "kind": "reference", "name": "RecBranch" }
+        ]
+      }
+    },
+    {
+      "name": "Pattern",
+      "type": { "kind": "base", "name": "string" }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+[project]
+name = "parlando-docs"
+version = "0.1.0"
+description = "Documentation site for Parlando."
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "zensical>=0.1.5",
+    "zensical-glossary>=1.2.1",
+]

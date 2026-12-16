@@ -1,0 +1,3 @@
+# Tiny fixture workspace for tiny-lsp.
+let greeting = "hello"
+let audience = greeting

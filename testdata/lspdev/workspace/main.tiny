@@ -1,0 +1,3 @@
+# Tiny fixture workspace for lspdev.
+let greeting = "hello"
+let audience = greeting

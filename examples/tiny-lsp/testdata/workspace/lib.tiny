@@ -1,0 +1,3 @@
+# Another Tiny fixture document.
+let prefix = "tiny"
+let message = prefix

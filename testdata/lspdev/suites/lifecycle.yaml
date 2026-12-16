@@ -1,0 +1,82 @@
+# Lifecycle, capability shape and server info for tiny-lsp.
+schema_version: 1
+name: tiny lifecycle and server interface
+description: Capability shape, server info, runtime-owned text synchronization, unknown methods, shutdown and exit.
+target: {profile: tiny}
+spec: [3.17, "3.18"]
+client_profiles: [all]
+workspace:
+  dir: ../workspace
+conformance:
+  fail_on: warning
+cases:
+  - name: initialize exposes the Tiny interface and server info
+    steps:
+      - snapshot: {}
+        assert:
+          - equals: {name: tiny-lsp, version: 0.1.0}
+            path: $.server
+          - equals: false
+            path: $.incomplete
+          - count: 0
+            path: $.registrations
+          - matches: "^utf-(8|16|32)$"
+            path: $.position_encoding
+          - matches: "^utf-(8|16|32)$"
+            path: $.capabilities.positionEncoding
+          - subset:
+              codeActionProvider: {codeActionKinds: [quickfix]}
+              completionProvider: {resolveProvider: true}
+              definitionProvider: true
+              diagnosticProvider:
+                identifier: tiny
+                interFileDependencies: false
+                workspaceDiagnostics: false
+              documentFormattingProvider: true
+              documentSymbolProvider: true
+              hoverProvider: true
+              referencesProvider: true
+              renameProvider: {prepareProvider: true}
+              textDocumentSync:
+                change: 2
+                openClose: true
+                save: true
+                willSave: true
+                willSaveWaitUntil: true
+              workspaceSymbolProvider: true
+            path: $.capabilities
+
+  - name: runtime text sync serves save, willSave and willSaveWaitUntil without a feature package
+    steps:
+      - open: {doc: main.tiny}
+      - save: {doc: main.tiny}
+      - notify:
+          method: textDocument/willSave
+          params:
+            textDocument: {uri: "${root_uri}/main.tiny"}
+            reason: 1
+      - request:
+          method: textDocument/willSaveWaitUntil
+          params:
+            textDocument: {uri: "${root_uri}/main.tiny"}
+            reason: 1
+        assert:
+          - equals: []
+
+  - name: document notifications and shutdown exit complete cleanly
+    steps:
+      - open: {doc: lib.tiny}
+      - change:
+          doc: lib.tiny
+          text: |
+            let prefix = "tiny"
+      - diagnostics: {doc: lib.tiny, mode: push}
+        assert:
+          - diagnostics: {exact: true}
+      - close: {doc: lib.tiny}
+
+  - name: unknown request returns method not found and unknown notification is ignored
+    steps:
+      - notify: {method: tiny/unknownNotification, params: {}}
+      - request: {method: tiny/unknown}
+        expect_error: {code: -32601, message: "method not found"}

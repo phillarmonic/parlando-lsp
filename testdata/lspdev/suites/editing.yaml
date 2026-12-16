@@ -1,0 +1,79 @@
+# Formatting, rename and code actions for the Tiny fixture language.
+schema_version: 1
+name: tiny edits and actions
+description: Formatting edits, prepare-rename and applied rename, and the duplicate-declaration quick fix.
+target: {profile: tiny}
+spec: [3.17, "3.18"]
+client_profiles: [all]
+workspace:
+  dir: ../workspace
+  files:
+    rename.tiny: |
+      let {[greeting_def}greeting{greeting_def]} = "hello"
+      let audience = {[greeting_use}greeting{greeting_use]}
+    messy.tiny: |
+      # Messy formatting fixture.   
+      let   alpha=1   
+      let beta =   alpha  
+conformance:
+  fail_on: warning
+cases:
+  - name: formatting returns normalized edits
+    steps:
+      - formatting: {doc: messy.tiny, options: {tab_size: 2}}
+        assert:
+          - count: 1
+          - contains:
+              newText: |
+                # Messy formatting fixture.
+                let alpha = 1
+                let beta = alpha
+            path: $
+          - no_violations: true
+
+  - name: prepare rename reports the range and rename applies to every occurrence
+    steps:
+      - prepare_rename: {doc: rename.tiny, at: greeting_def}
+        assert:
+          - range: greeting_def
+            path: $
+      - rename: {doc: rename.tiny, at: greeting_def, new_name: salutation, apply: true}
+        assert:
+          - files:
+              rename.tiny: golden/rename.tiny
+
+  - name: invalid rename target is refused as a user-facing error
+    steps:
+      - rename: {doc: rename.tiny, at: greeting_def, new_name: "1bad"}
+        expect_error: {code: -32803, message: "not a Tiny identifier"}
+
+  - name: code action applies the duplicate declaration quick fix
+    steps:
+      - open: {doc: broken.tiny}
+      - diagnostics: {doc: broken.tiny, mode: push}
+        assert:
+          - diagnostics:
+              items:
+                - {code: TINY002, severity: warning}
+                - {code: TINY001, severity: error}
+      - code_action:
+          doc: broken.tiny
+          range: {find: "greeting", occurrence: 2}
+          only: [quickfix]
+          select: {code: TINY002, kind: quickfix}
+          apply: true
+        assert:
+          - equals: 'Remove duplicate declaration "greeting"'
+            path: $.title
+          - files:
+              broken.tiny: golden/broken.tiny
+      - diagnostics: {doc: broken.tiny, mode: pull}
+        assert:
+          - diagnostics:
+              exact: true
+              items:
+                - range: {start: {line: 2, character: 14}, end: {line: 2, character: 21}}
+                  severity: error
+                  code: TINY001
+                  source: tiny
+                  message: undefined name

@@ -1,0 +1,130 @@
+# Parlando
+
+> Build Language Server Protocol servers in Go with Parlando, a toolkit for LSP 3.17 and 3.18: framing, JSON-RPC, typed protocol packages, server runtime, documents, positions, workspace edits and feature providers.
+
+Source and full docs: https://github.com/phillarmonic/parlando-lsp and https://phillarmonic.github.io/parlando-lsp/
+
+You are setting Parlando up for the person you work with. Read the project layout first, make the smallest change that fits how they already build Go code, and ask before changing files they did not mention.
+
+## Check
+
+Run `go version`. Parlando requires Go 1.27.5 or newer. If the project already depends on Parlando, check `go.mod` with `go list -m github.com/phillarmonic/parlando-lsp` and skip to Set up.
+
+## Install
+
+In an existing Go module:
+
+```sh
+go get github.com/phillarmonic/parlando-lsp@latest
+```
+
+The first release is v0.1.0; `@latest` resolves to the newest tagged release. Parlando has one runtime dependency, Jsonetto v0.2.0; use it through `encoding/json/v2` and `jsontext`. Do not add another JSON library, cgo or `unsafe`.
+
+To try the runnable example server from a checkout:
+
+```sh
+git clone https://github.com/phillarmonic/parlando-lsp.git
+cd parlando-lsp
+go build -o bin/tiny-lsp ./examples/tiny-lsp
+./bin/tiny-lsp --stdio
+```
+
+The repository check suite is `xdrun ci`. It needs Go, `uv` and `lspdev` v0.2.1; the full list of checks lives in `.drun/spec.drun`.
+
+## Set up
+
+With their approval, add a short instruction to the project instructions their coding agent reads, or to one project's `AGENTS.md`:
+
+```text
+Use Parlando for this Go Language Server: github.com/phillarmonic/parlando-lsp. Read https://phillarmonic.github.io/parlando-lsp/llms.txt before adding LSP plumbing.
+```
+
+A Parlando server has three pieces:
+
+1. Language logic that takes `document.Snapshot` or byte and rune offsets and returns `protocol/lsp318` values, document edits or typed errors. Keep it independent of transport, JSON and lifecycle code.
+2. A `server.Server` created with `server.New(server.Options{Name: "my-lsp", Version: "0.1.0"})`. Register typed methods with `HandleRequest` and `HandleNotification` using `lsp318` descriptors, or use the feature managers in `feature/*`.
+3. A byte stream served with `srv.Serve(ctx, transport.NewStdioConn(os.Stdin, os.Stdout))` or `transport.ListenTCP`.
+
+Minimal hover server:
+
+```go
+srv, err := server.New(server.Options{
+    Name:    "my-lsp",
+    Version: "0.1.0",
+})
+if err != nil {
+    log.Fatal(err)
+}
+
+err = srv.HandleRequest(lsp318.TextDocumentHover, func(ctx context.Context, session *server.Session, params lsp318.HoverParams) (protocol.Nullable[lsp318.Hover], error) {
+    snapshot, ok := session.Snapshot(params.TextDocument.URI)
+    if !ok {
+        return protocol.NullOf[lsp318.Hover](), nil
+    }
+    return protocol.Some(lsp318.Hover{
+        Contents: lsp318.NewHoverContentsFromMarkupContent(lsp318.MarkupContent{
+            Kind:  lsp318.MarkupKindPlainText,
+            Value: snapshot.Text(),
+        }),
+    }), nil
+})
+if err != nil {
+    log.Fatal(err)
+}
+
+log.Fatal(srv.Serve(ctx, transport.NewStdioConn(os.Stdin, os.Stdout)))
+```
+
+For feature packages, implement the provider interface and register its manager:
+
+```go
+manager, err := diagnostics.NewManager(provider, diagnostics.Options{
+    Identifier: new("tiny"),
+})
+if err != nil {
+    return err
+}
+if err := manager.Register(srv); err != nil {
+    return err
+}
+```
+
+`server.New` installs lifecycle, cancellation, timeout, capability and document-sync handling. Capabilities are derived from registered handlers; never advertise a method without a handler. `session.Snapshot(uri)` returns an immutable snapshot, and positions are converted with the negotiated UTF-8, UTF-16 or UTF-32 encoding. Use `protocol.Nullable[T]` for optional or nullable LSP fields and `lsp318` types in handlers and providers. Do not edit `protocol/lsp317` or `protocol/lsp318`; regenerate them from the vendored metaModels with `go run ./cmd/parlando-gen`.
+
+The eight feature packages are `feature/diagnostics` (push and pull), `feature/completion`, `feature/hover`, `feature/navigation`, `feature/symbols`, `feature/formatting`, `feature/rename` and `feature/codeaction`. Use `HandleRequest` directly for methods without a feature manager, such as signature help or inlay hints, or `HandleRawRequest` for custom methods.
+
+Documents are synchronized by the server runtime. Register `didSave` or `willSave` handlers only when the server needs those hooks. `document` handles URIs, line indexes, snapshots, positions and text edits. `workspace` handles folders, configuration, file overlays and atomic `WorkspaceEdit` application.
+
+## Verify
+
+Run the project's Go tests after wiring the server:
+
+```sh
+go test ./...
+```
+
+For protocol verification, install lspdev and test the built server:
+
+```sh
+go install github.com/phillarmonic/lspdev/cmd/lspdev@v0.2.1
+lspdev check --fail-on warning --client all --spec all --workspace testdata/lspdev/workspace --include '*.tiny' -- ./bin/tiny-lsp --stdio
+```
+
+`xdrun lsp-test`, `xdrun lsp-check` and `xdrun lsp-diff` run the full example proof across seven client profiles and LSP 3.17 and 3.18. `xdrun ci` runs the complete repository check suite.
+
+## Know what it does not do
+
+- Parlando is a server-side toolkit. It does not implement an editor, a general LSP client, a language runtime, a language formatter or `lspdev`.
+- `protocol/lsp317` is the conformance oracle used by generated tests. Handlers, providers and the client proxy use `protocol/lsp318` types; LSP 3.17 messages decode into that shape.
+- The library never writes to process stdout except through an injected writer and never calls `os.Exit` except the example binary's `main`.
+- Parlando ships as a Go module and source archives; there is no prebuilt `tiny-lsp` binary release.
+
+## Docs
+
+- [Documentation site](https://phillarmonic.github.io/parlando-lsp/)
+- [Getting started](https://phillarmonic.github.io/parlando-lsp/getting-started/)
+- [Building a server](https://phillarmonic.github.io/parlando-lsp/guides/building-a-server/)
+- [Public API reference](https://phillarmonic.github.io/parlando-lsp/reference/api/)
+- [Protocol versions](https://phillarmonic.github.io/parlando-lsp/reference/protocol-versions/)
+- [Errors and failure modes](https://phillarmonic.github.io/parlando-lsp/reference/errors/)
+- [Example server](https://phillarmonic.github.io/parlando-lsp/reference/example-server/)

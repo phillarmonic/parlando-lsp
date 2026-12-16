@@ -1,0 +1,28 @@
+# Binaries and build output
+bin/
+dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Go workspace files (single module repository)
+go.work
+go.work.sum
+
+# Python and documentation build output
+.venv/
+.cache/
+build/
+__pycache__/
+*.py[cod]
+site/
+
+# Generated temporary trees and graph output
+graphify-out/
+
+# OS metadata
+.DS_Store

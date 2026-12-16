@@ -1,0 +1,45 @@
+{
+  "capabilities": {
+    "codeActionProvider": {
+      "codeActionKinds": [
+        "quickfix"
+      ]
+    },
+    "completionProvider": {
+      "resolveProvider": true
+    },
+    "definitionProvider": true,
+    "diagnosticProvider": {
+      "identifier": "tiny",
+      "interFileDependencies": false,
+      "workspaceDiagnostics": false
+    },
+    "documentFormattingProvider": true,
+    "documentSymbolProvider": true,
+    "hoverProvider": true,
+    "positionEncoding": "utf-16",
+    "referencesProvider": true,
+    "renameProvider": {
+      "prepareProvider": true
+    },
+    "textDocumentSync": {
+      "change": 2,
+      "openClose": true,
+      "save": true,
+      "willSave": true,
+      "willSaveWaitUntil": true
+    },
+    "workspaceSymbolProvider": true
+  },
+  "client": "vscode",
+  "incomplete": false,
+  "incomplete_reasons": [],
+  "position_encoding": "utf-16",
+  "registrations": [],
+  "schema_version": 1,
+  "server": {
+    "name": "tiny-lsp",
+    "version": "0.1.0"
+  },
+  "spec": "3.17"
+}

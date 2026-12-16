@@ -1,0 +1,94 @@
+# Push and pull diagnostics for the Tiny fixture language.
+schema_version: 1
+name: tiny diagnostics
+description: Push diagnostics for valid and broken documents, clearing on edit, and pull reports with unchanged result ids.
+target: {profile: tiny}
+spec: [3.17, "3.18"]
+client_profiles: [all]
+workspace:
+  dir: ../workspace
+conformance:
+  fail_on: warning
+cases:
+  - name: push diagnostics on a valid document are empty
+    steps:
+      - open: {doc: main.tiny}
+      - diagnostics: {doc: main.tiny, mode: push}
+        assert:
+          - diagnostics: {exact: true}
+
+  - name: push diagnostics report duplicate and undefined names and clear on edit
+    steps:
+      - open: {doc: broken.tiny}
+      - diagnostics: {doc: broken.tiny, mode: push}
+        assert:
+          - diagnostics:
+              exact: true
+              items:
+                - range: {start: {line: 2, character: 4}, end: {line: 2, character: 12}}
+                  severity: warning
+                  code: TINY002
+                  source: tiny
+                  message: duplicate declaration
+                - range: {start: {line: 3, character: 14}, end: {line: 3, character: 21}}
+                  severity: error
+                  code: TINY001
+                  source: tiny
+                  message: undefined name
+      - change:
+          doc: broken.tiny
+          text: |
+            # Fixed by edit.
+            let greeting = "hi"
+      - diagnostics: {doc: broken.tiny, mode: push}
+        assert:
+          - diagnostics: {exact: true}
+
+  - name: pull diagnostics match broken items and report unchanged result ids
+    steps:
+      - open: {doc: broken.tiny}
+      - diagnostics: {doc: broken.tiny, mode: pull}
+        assert:
+          - diagnostics:
+              exact: true
+              items:
+                - range: {start: {line: 2, character: 4}, end: {line: 2, character: 12}}
+                  severity: warning
+                  code: TINY002
+                  source: tiny
+                  message: duplicate declaration
+                - range: {start: {line: 3, character: 14}, end: {line: 3, character: 21}}
+                  severity: error
+                  code: TINY001
+                  source: tiny
+                  message: undefined name
+      - request:
+          method: textDocument/diagnostic
+          params:
+            textDocument: {uri: "${root_uri}/broken.tiny"}
+        capture:
+          - {name: diagnostic_result_id, path: $.resultId}
+        assert:
+          - equals: full
+            path: $.kind
+          - diagnostics:
+              items:
+                - {code: TINY002, severity: warning}
+                - {code: TINY001, severity: error}
+      - request:
+          method: textDocument/diagnostic
+          params:
+            textDocument: {uri: "${root_uri}/broken.tiny"}
+            previousResultId: ${diagnostic_result_id}
+        assert:
+          - equals: unchanged
+            path: $.kind
+          - exists: true
+            path: $.resultId
+
+  - name: pull diagnostics on a valid document are empty
+    steps:
+      - open: {doc: main.tiny}
+      - diagnostics: {doc: main.tiny, mode: pull}
+        assert:
+          - diagnostics: {exact: true}

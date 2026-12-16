@@ -1,0 +1,81 @@
+# Hover, completion, navigation and symbols for the Tiny fixture language.
+schema_version: 1
+name: tiny language features
+description: Hover, completion and resolve, definition, references, document symbols and workspace symbols.
+target: {profile: tiny}
+spec: [3.17, "3.18"]
+client_profiles: [all]
+workspace:
+  dir: ../workspace
+  files:
+    feature.tiny: |
+      # Tiny feature fixture.
+      let {[greeting_def}greeting{greeting_def]} = "hello"
+      let audience = {[greeting_use}greeting{greeting_use]}
+      {|completion}
+    symbols.tiny: |
+      # Another open document for workspace symbols.
+      let prefix = "tiny"
+      let message = prefix
+conformance:
+  fail_on: warning
+cases:
+  - name: hover describes a binding
+    steps:
+      - hover: {doc: feature.tiny, at: greeting_use}
+        assert:
+          - text: {contains: "Tiny binding"}
+          - range: greeting_use
+          - no_violations: true
+
+  - name: completion lists declarations and resolves documentation
+    steps:
+      - completion: {doc: feature.tiny, at: completion}
+        assert:
+          - labels:
+              include: [greeting, audience, let]
+              exclude: [missing]
+              kinds: {greeting: variable, let: keyword}
+      - completion: {doc: feature.tiny, at: completion, resolve: true}
+        assert:
+          - labels:
+              include: [greeting, audience, let]
+              kinds: {greeting: variable, let: keyword}
+          - contains: {label: greeting, documentation: 'Tiny binding "greeting".'}
+            path: $
+
+  - name: definition and references resolve occurrences
+    steps:
+      - definition: {doc: feature.tiny, at: greeting_use}
+        assert:
+          - locations: [{doc: feature.tiny, range: greeting_def}]
+      - references: {doc: feature.tiny, at: greeting_use}
+        assert:
+          - locations:
+              - {doc: feature.tiny, range: greeting_def}
+              - {doc: feature.tiny, range: greeting_use}
+          - count: 2
+      - references: {doc: feature.tiny, at: greeting_def, include_declaration: false}
+        assert:
+          - locations: [{doc: feature.tiny, range: greeting_use}]
+          - count: 1
+
+  - name: document and workspace symbols list declarations
+    steps:
+      - document_symbol: {doc: feature.tiny}
+        assert:
+          - labels:
+              include: [greeting, audience]
+              exclude: [let]
+              order: [greeting, audience]
+              kinds: {greeting: variable, audience: variable}
+          - symbols:
+              - {name: greeting, kind: variable}
+              - {name: audience, kind: variable}
+      - open: {doc: symbols.tiny}
+      - workspace_symbol: {query: "message"}
+        assert:
+          - labels: {include: [message], exclude: [greeting, prefix]}
+      - workspace_symbol: {query: ""}
+        assert:
+          - labels: {include: [greeting, audience, prefix, message]}

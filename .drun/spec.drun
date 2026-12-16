@@ -1,0 +1,153 @@
+# drun spec for Parlando. Run `xdrun --list` to inspect available tasks.
+# `xdrun ci` is the local and CI gate; every check is its own task so it can
+# run alone.
+
+version: 2.0
+
+project "parlando-lsp" version "0.1.0":
+  requires tools:
+    go
+    uv
+  scm:
+    git:
+      github:
+        parlando-lsp:
+          default: https
+          https: "https://github.com/phillarmonic/parlando-lsp.git"
+          ssh: "git@github.com:phillarmonic/parlando-lsp.git"
+          cli:
+            repository: "phillarmonic/parlando-lsp"
+            host: "github.com"
+  # Tool versions pinned to match .github/workflows/ci.yml:
+  #   golangci-lint 2.15.0, gosec 2.30.0, govulncheck 1.9.0,
+  #   lspdev v0.2.1, repertoire v1.13.0, uv 0.10.2.
+
+task "default" means "Show available project automation":
+  info "Run xdrun --list to inspect tasks"
+
+# The check is the task, not the rewrite: xdrun ci fails on an unformatted file
+# instead of quietly changing it. Run xdrun format to fix formatting.
+task "fmt" means "Fail when a Go file is not gofmt-formatted":
+  capture from shell "gofmt -l ." as $unformatted
+  if $unformatted is not empty:
+    throw "gofmt would rewrite: {$unformatted}"
+  success "Every Go file is gofmt-formatted"
+
+task "format" means "Format Go source files":
+  run "gofmt -w ."
+
+task "vet" means "Run Go static analysis":
+  run "go vet ./..."
+
+task "lint" means "Run the configured golangci-lint checks":
+  run "golangci-lint run ./..."
+
+task "test" means "Run the Go test suite":
+  run "go test ./..."
+
+# Benchmarks write machine-specific result evidence, so they stay standalone
+# rather than running inside the read-only ci checks; release verification records a run.
+task "bench" means "Run benchmarks and write the committed result evidence":
+  run "go run ./tools/benchreport" timeout "10m"
+  success "Wrote bench/results/parlando-bench-v1.txt"
+
+task "deps-check" means "Enforce the package dependency rules":
+  run "go run ./tools/depscheck"
+
+task "docs-check" means "Check docs nav and internal links":
+  run "go run ./tools/docscheck"
+
+task "gen-check" means "Verify generated protocol packages match the metaModels":
+  run "go run ./cmd/parlando-gen -check"
+
+task "metacheck" means "Verify generated packages cover both metaModels and the 3.18 superset rule":
+  run "go run ./tools/metacheck"
+
+task "api-check" means "Compare public API snapshots under testdata/api":
+  run "go run ./tools/apisnap -check"
+
+task "lsp-check" means "Run lspdev conformance checks against tiny-lsp":
+  capture from shell "command -v lspdev 2>/dev/null || true" as $lspdev_path
+  if $lspdev_path is empty:
+    fail "lspdev is not installed; install it with: go install github.com/phillarmonic/lspdev/cmd/lspdev@v0.2.1"
+  capture from shell "go env GOEXE" as $goexe
+  run "go build -o bin/tiny-lsp{$goexe} ./examples/tiny-lsp"
+  run "lspdev check --fail-on warning --client all --spec all --workspace testdata/lspdev/workspace --include '*.tiny' -- ./bin/tiny-lsp --stdio" timeout "10m"
+  success "tiny-lsp passed lspdev check"
+
+task "lsp-test" means "Run lspdev scenario suites against tiny-lsp":
+  capture from shell "command -v lspdev 2>/dev/null || true" as $lspdev_path
+  if $lspdev_path is empty:
+    fail "lspdev is not installed; install it with: go install github.com/phillarmonic/lspdev/cmd/lspdev@v0.2.1"
+  capture from shell "go env GOEXE" as $goexe
+  run "go build -o bin/tiny-lsp{$goexe} ./examples/tiny-lsp"
+  # lspdev spells the client-profile matrix --client; --profile selects a
+  # server profile from lspdev.toml.
+  run "lspdev test --fail-on warning --client all --spec all testdata/lspdev/suites" timeout "10m"
+  success "tiny-lsp passed lspdev scenario suites"
+
+task "lsp-diff" means "Compare tiny-lsp against the committed lspdev snapshot":
+  capture from shell "command -v lspdev 2>/dev/null || true" as $lspdev_path
+  if $lspdev_path is empty:
+    fail "lspdev is not installed; install it with: go install github.com/phillarmonic/lspdev/cmd/lspdev@v0.2.1"
+  capture from shell "go env GOEXE" as $goexe
+  run "go build -o bin/tiny-lsp{$goexe} ./examples/tiny-lsp"
+  run "lspdev diff testdata/lspdev/snapshot.json -- ./bin/tiny-lsp --stdio" timeout "10m"
+  success "tiny-lsp interface matches testdata/lspdev/snapshot.json"
+
+task "docs:build" means "Build the Zensical documentation site strictly":
+  run "uv run zensical build --clean --strict"
+
+task "prepare-release" means "Prepare and verify a developer-selected release version":
+  requires $version as string matching semver_optional_v
+  set $release_version to "{$version without prefix 'v'}"
+  confirm "Prepare release v{$release_version}?" defaults to "yes"
+  step "Preflight. Proposed version: v{$release_version}"
+  git ensure $release_version is newer than latest version from parlando-lsp
+  step "Promoting the changelog and aligning every version site"
+  promote changelog "docs/changelog.md" to version "{$release_version}"
+  update project version to "{$release_version}"
+  update match "(?m)^const Version = \x22(?P<value>[^\x22]+)\x22$" in "internal/version/version.go" to "{$release_version}" or fail
+  update match "(?m)^version = \x22(?P<value>[^\x22]+)\x22$" in "pyproject.toml" to "{$release_version}" or fail
+  update match "name = \x22parlando-docs\x22\nversion = \x22(?P<value>[^\x22]+)\x22" in "uv.lock" to "{$release_version}" or fail
+  step "Running the project checks on the release commit"
+  call task ci
+  success "Release {$release_version} is prepared. Review, commit, then tag the commit to publish."
+
+task "release-notes" means "Write the GitHub release body from the promoted changelog section":
+  requires $version as string matching semver_optional_v
+  set $release_version to "{$version without prefix 'v'}"
+  run "uv run --no-project python scripts/release_notes.py --version {$release_version} --out build/release-notes.md"
+  success "Release notes for {$release_version} written to build/release-notes.md"
+
+task "ci" mode "ci" means "Run every required project check":
+  # Read the module path from go.mod instead of duplicating it in this spec.
+  capture from shell "go list -m" as $module
+  info "Verifying module {$module}"
+  step "fmt"
+  call task "fmt"
+  step "vet"
+  call task "vet"
+  step "lint"
+  call task "lint"
+  step "test"
+  call task "test"
+  step "deps-check"
+  call task "deps-check"
+  step "docs-check"
+  call task "docs-check"
+  step "gen-check"
+  call task "gen-check"
+  step "metacheck"
+  call task "metacheck"
+  step "api-check"
+  call task "api-check"
+  step "lsp-check"
+  call task "lsp-check"
+  step "lsp-test"
+  call task "lsp-test"
+  step "lsp-diff"
+  call task "lsp-diff"
+  step "docs:build"
+  call task "docs:build"
+  success "All local verification tasks completed successfully."

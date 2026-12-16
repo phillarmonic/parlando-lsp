@@ -1,0 +1,4 @@
+# A broken Tiny fixture document with a quick fix.
+let greeting = "hi"
+let greeting = "hello"
+let message = missing

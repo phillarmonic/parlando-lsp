@@ -1,0 +1,67 @@
+schema: 1
+tool: https://github.com/phillarmonic/repertoire-ai
+
+catalogs:
+  andy:
+    source: "git@github.com:andersonpem/ai-skills.git"
+    ref: master
+  graphify:
+    source: "https://github.com/phillarmonic/repertoire-graphify-skills.git"
+  phillarmonic-internal:
+    source: "git@github.com:phillarmonic/phillarmonic-internal-ai-skills.git"
+
+skills:
+  zensical:
+    catalog: phillarmonic
+    scope: global
+    targets: [agents]
+
+  zensical-glossary:
+    catalog: phillarmonic
+    scope: global
+    targets: [agents]
+
+  zensical-phillarmonic:
+    catalog: phillarmonic-internal
+    scope: global
+    targets: [agents]
+
+  zensical-shiki:
+    catalog: phillarmonic-internal
+    scope: global
+    targets: [agents]
+
+  common-stubs:
+    catalog: phillarmonic
+    scope: global
+    targets: [agents]
+
+  drun:
+    catalog: phillarmonic
+    scope: global
+    targets: [agents]
+
+  lspdev:
+    catalog: phillarmonic
+    scope: global
+    targets: [agents]
+
+  graphify:
+    catalog: graphify
+    scope: global
+    targets: [agents]
+
+  go-1-27:
+    catalog: andy
+    scope: global
+    targets: [agents]
+
+  andy-code-standards:
+    catalog: andy
+    scope: global
+    targets: [agents]
+
+  andy-humanize:
+    catalog: andy
+    scope: global
+    targets: [agents]

@@ -1,0 +1,13 @@
+# lspdev profiles for the runnable tiny-lsp example.
+# Build the server first (`go build -o bin/tiny-lsp ./examples/tiny-lsp`) or
+# run the drun task `lsp-check` or `lsp-diff`.
+version = 1
+default_profile = "tiny"
+
+[profiles.tiny]
+command = ["bin/tiny-lsp", "--stdio"]
+cwd = "."
+root = "testdata/lspdev/workspace"
+client_profile = "vscode"
+spec = "3.17"
+timeout = "45s"
